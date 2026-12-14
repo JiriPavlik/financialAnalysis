@@ -1,0 +1,10 @@
+anthropic>=2.20.0
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+psycopg[binary]>=3.2
+fastembed>=0.7
+voyageai>=0.3      # only used when EMBEDDING_PROVIDER=voyage
+pytest>=8
+httpx>=0.27
+python-dotenv>=1.0

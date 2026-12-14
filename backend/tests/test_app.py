@@ -7,6 +7,8 @@ data and ingest the sample documents with the offline hash embedder.
 import os
 
 os.environ.setdefault("EMBEDDING_PROVIDER", "hash")
+os.environ.setdefault("APP_ACCESS_TOKEN", "test-token-0123456789abcdefghij")
+AUTH = {"Authorization": f"Bearer {os.environ['APP_ACCESS_TOKEN']}"}
 
 from types import SimpleNamespace as NS  # noqa: E402
 
@@ -66,7 +68,7 @@ def test_keyword_side_finds_product_name():
 
 
 def test_api_endpoints():
-    client = TestClient(app)
+    client = TestClient(app, headers=AUTH)
     assert client.get("/api/health").json()["status"] == "ok"
     assert len(client.get("/api/companies").json()) == 3
     assert len(client.get("/api/financials/HLX").json()) == 12

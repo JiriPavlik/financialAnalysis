@@ -18,6 +18,7 @@ from pathlib import Path
 
 from . import db
 from .embeddings import get_embedder
+from .privacy import get_redactor
 
 DOCS_DIR = Path(
     os.environ.get("DOCS_DIR", Path(__file__).resolve().parent.parent / "data" / "docs")
@@ -141,6 +142,7 @@ def to_pgvector(values: list[float]) -> str:
 
 
 def search(query: str, top_k: int = 5, company: str | None = None) -> list[dict]:
+    query = get_redactor().redact(query)  # the query may go to an external embeddings API
     emb = get_embedder().embed_query(query)
     with db.owner_conn() as conn:
         rows = conn.execute(

@@ -15,11 +15,39 @@ function describe(step) {
   return "";
 }
 
+// Model output is rendered without raw HTML and without images: an image URL written by
+// the model would make the browser send a request (and any data in the URL) to that host.
+const markdownComponents = {
+  a: ({ node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer nofollow" />,
+};
+
+function PrivacyNote({ result }) {
+  const masked = Object.entries(result.masked || {});
+  if (!masked.length) {
+    return <p className="muted small">No personal data was found in the data sent to Claude.</p>;
+  }
+  const total = masked.reduce((n, [, c]) => n + c, 0);
+  return (
+    <details className="small privacy">
+      <summary>
+        {total} personal-data item{total === 1 ? "" : "s"} masked before sending to Claude
+      </summary>
+      <p className="muted">
+        {masked.map(([kind, n]) => `${kind.replace(/_/g, " ").toLowerCase()}: ${n}`).join(" · ")}
+      </p>
+      <p className="muted">Your question as sent: “{result.question_sent}”</p>
+    </details>
+  );
+}
+
 export default function AnalysisResult({ result }) {
   return (
     <div className="result">
       <article className="card answer">
-        <Markdown>{result.answer}</Markdown>
+        <Markdown skipHtml disallowedElements={["img"]} unwrapDisallowed components={markdownComponents}>
+          {result.answer}
+        </Markdown>
+        <PrivacyNote result={result} />
       </article>
 
       {result.charts.length > 0 && (

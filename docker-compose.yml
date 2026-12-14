@@ -1,5 +1,5 @@
 # Postgres + pgvector, the FastAPI backend, and the React frontend.
-#   cp .env.example .env    # add your ANTHROPIC_API_KEY
+#   cp .env.example .env    # fill in ANTHROPIC_API_KEY, APP_ACCESS_TOKEN and the passwords
 #   docker compose up --build
 # Then open http://localhost:8080
 
@@ -8,10 +8,9 @@ services:
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: finance
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finance}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: finance
-    ports:
-      - "5432:5432"          # so you can connect from your machine (psql, DBeaver, local backend)
+    # No published port. For local development, docker-compose.dev.yml publishes 5432 on localhost.
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,6 +18,7 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    networks: [internal]
 
   backend:
     build: ./backend
@@ -29,22 +29,30 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: postgresql://finance:${POSTGRES_PASSWORD:-finance}@db:5432/finance
-      READONLY_DATABASE_URL: postgresql://analyst_ro:${READONLY_PASSWORD:-analyst_ro}@db:5432/finance
-      READONLY_PASSWORD: ${READONLY_PASSWORD:-analyst_ro}
-      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+      DATABASE_URL: postgresql://finance:${POSTGRES_PASSWORD}@db:5432/finance
+      READONLY_DATABASE_URL: postgresql://analyst_ro:${READONLY_PASSWORD:?set READONLY_PASSWORD in .env}@db:5432/finance
+      READONLY_PASSWORD: ${READONLY_PASSWORD}
+      APP_ACCESS_TOKEN: ${APP_ACCESS_TOKEN:?set APP_ACCESS_TOKEN in .env}
+      CORS_ORIGINS: http://localhost:8080
     volumes:
       - ./backend/data/docs:/app/data/docs:ro   # drop documents here, then restart the backend
       - models:/models                          # embedding model cache
-    ports:
-      - "8000:8000"
+    # No published port: the backend is reachable only through the frontend's /api proxy.
+    networks: [internal, egress]
 
   frontend:
     build: ./frontend
     depends_on:
       - backend
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
+    networks: [internal, web]
+
+networks:
+  internal:
+    internal: true    # no internet access: the database can never call out
+  egress: {}          # only the backend joins this, to reach the Claude API
+  web: {}             # only the frontend joins this, to publish port 8080
 
 volumes:
   pgdata:

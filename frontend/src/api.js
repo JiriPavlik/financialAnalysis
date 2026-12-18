@@ -6,7 +6,16 @@ export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
 export const setToken = (t) => sessionStorage.setItem(TOKEN_KEY, t);
 export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY);
 
-export class UnauthorizedError extends Error {}
+// Errors carry the server's detail text (if any) and the HTTP status; the UI turns them
+// into translated messages, so this module holds no user-facing text.
+export class ApiError extends Error {
+  constructor(status, detail) {
+    super(detail || `HTTP ${status}`);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+export class UnauthorizedError extends ApiError {}
 
 async function request(path, options = {}) {
   const res = await fetch(path, {
@@ -17,9 +26,9 @@ async function request(path, options = {}) {
   const body = await res.json().catch(() => ({}));
   if (res.status === 401) {
     clearToken();
-    throw new UnauthorizedError(body.detail || "Please sign in.");
+    throw new UnauthorizedError(res.status, body.detail);
   }
-  if (!res.ok) throw new Error(body.detail || `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, body.detail);
   return body;
 }
 

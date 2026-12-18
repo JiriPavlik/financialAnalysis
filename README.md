@@ -119,6 +119,29 @@ reset the sample data). `tests/test_privacy.py` checks each privacy control:
 cd backend && python -m pytest
 ```
 
+`tests/test_smoke.py` needs no database or API key: it checks that the API starts, that
+every data endpoint rejects a missing or wrong token, and that the API docs are off.
+
+### Lint and frontend tests
+
+```bash
+cd backend && pip install -r requirements-dev.txt && ruff check .   # settings in backend/pyproject.toml
+cd frontend && npm run lint && npm test
+```
+
+ESLint (`frontend/eslint.config.js`) also fails on any literal text in JSX, so every
+user-facing string has to go through react-intl. `npm test` runs a Vitest smoke test that
+renders the app with a stubbed API (sign-in, main screen, 401 handling) and checks that
+`en.json` and the code use exactly the same message ids. GitHub Actions
+(`.github/workflows/ci.yml`) runs all of this on every pull request.
+
+### Translations
+
+All UI text lives in `frontend/src/i18n/en.json`, keyed by id and written in ICU message
+syntax (plurals, numbers, rich-text tags). To add a language, copy it to e.g. `cs.json`,
+translate the values and register it in `frontend/src/i18n/locales.js`; the browser's
+language picks it. Error details sent by the backend stay in English.
+
 ## Configuration
 
 Set these in `.env`. The backend loads it for local runs and Docker Compose passes it to the container.

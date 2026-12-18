@@ -81,7 +81,7 @@ class HashEmbedder:
         v = [0.0] * self.dim
         for tok in self._token.findall(text.lower()):
             tok = tok[:6]  # crude stemming: 'declined' and 'decline' share a bucket
-            h = int(hashlib.md5(tok.encode()).hexdigest(), 16)
+            h = int(hashlib.md5(tok.encode(), usedforsecurity=False).hexdigest(), 16)
             v[h % self.dim] += 1.0 if (h >> 64) & 1 else -1.0
         norm = math.sqrt(sum(x * x for x in v)) or 1.0
         return [x / norm for x in v]

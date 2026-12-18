@@ -34,7 +34,11 @@ function PrivacyNote({ result }) {
   const intl = useIntl();
   const masked = Object.entries(result.masked || {});
   if (!masked.length) {
-    return <p className="muted small"><FormattedMessage id="result.privacy.none" /></p>;
+    return (
+      <p className="muted small">
+        <FormattedMessage id="result.privacy.none" />
+      </p>
+    );
   }
   const total = masked.reduce((n, [, c]) => n + c, 0);
   return (
@@ -48,7 +52,8 @@ function PrivacyNote({ result }) {
             intl.formatMessage(
               { id: "result.privacy.kindCount" },
               { kind: kind.replace(/_/g, " ").toLowerCase(), count },
-            ))
+            ),
+          )
           .join(" · ")}
       </p>
       <p className="muted">
@@ -71,14 +76,18 @@ export default function AnalysisResult({ result }) {
 
       {result.charts.length > 0 && (
         <div className="charts">
-          {result.charts.map((c) => <ChartCard key={c.id} chart={c} />)}
+          {result.charts.map((c) => (
+            <ChartCard key={c.id} chart={c} />
+          ))}
         </div>
       )}
 
       <div className="two-col">
         {result.sources.length > 0 && (
           <section className="card">
-            <h3><FormattedMessage id="result.sources.heading" /></h3>
+            <h3>
+              <FormattedMessage id="result.sources.heading" />
+            </h3>
             <ul className="sources">
               {result.sources.map((s) => (
                 <li key={s.id}>
@@ -97,7 +106,9 @@ export default function AnalysisResult({ result }) {
           </section>
         )}
         <section className="card">
-          <h3><FormattedMessage id="result.steps.heading" /></h3>
+          <h3>
+            <FormattedMessage id="result.steps.heading" />
+          </h3>
           <ol className="steps">
             {result.steps.map((s, i) => (
               <li key={i} className={s.ok ? "" : "step-error"}>

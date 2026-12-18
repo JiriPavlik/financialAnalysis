@@ -28,9 +28,7 @@ READONLY_ROLE = os.environ.get("READONLY_ROLE", "analyst_ro")
 READONLY_PASSWORD = os.environ.get("READONLY_PASSWORD") or "analyst_ro"
 _OWNER_PASSWORD = os.environ.get("POSTGRES_PASSWORD") or "finance"
 # Defaults point at the dev database on localhost, using the passwords from .env.
-DATABASE_URL = os.environ.get(
-    "DATABASE_URL", f"postgresql://finance:{_OWNER_PASSWORD}@localhost:5432/finance"
-)
+DATABASE_URL = os.environ.get("DATABASE_URL", f"postgresql://finance:{_OWNER_PASSWORD}@localhost:5432/finance")
 READONLY_DATABASE_URL = os.environ.get(
     "READONLY_DATABASE_URL", f"postgresql://{READONLY_ROLE}:{READONLY_PASSWORD}@localhost:5432/finance"
 )
@@ -227,16 +225,10 @@ def ensure_readonly_role(conn: psycopg.Connection) -> None:
     verb = "ALTER" if exists else "CREATE"
     # Re-applying the password each time lets you rotate it by changing READONLY_PASSWORD.
     conn.execute(
-        psycopg.sql.SQL(verb + " ROLE {} LOGIN PASSWORD {}").format(
-            role, psycopg.sql.Literal(READONLY_PASSWORD)
-        )
+        psycopg.sql.SQL(verb + " ROLE {} LOGIN PASSWORD {}").format(role, psycopg.sql.Literal(READONLY_PASSWORD))
     )
     conn.execute(psycopg.sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {}").format(role))
     conn.execute(psycopg.sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(role))
     for table in AGENT_TABLES:
-        conn.execute(
-            psycopg.sql.SQL("GRANT SELECT ON {} TO {}").format(psycopg.sql.Identifier(table), role)
-        )
-    conn.execute(
-        psycopg.sql.SQL("ALTER ROLE {} SET default_transaction_read_only = on").format(role)
-    )
+        conn.execute(psycopg.sql.SQL("GRANT SELECT ON {} TO {}").format(psycopg.sql.Identifier(table), role))
+    conn.execute(psycopg.sql.SQL("ALTER ROLE {} SET default_transaction_read_only = on").format(role))

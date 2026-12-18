@@ -20,13 +20,26 @@ function SignIn({ onSignedIn, message }) {
     <div className="viz-root">
       <form
         className="card signin"
-        onSubmit={(e) => { e.preventDefault(); setToken(value.trim()); onSignedIn(); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setToken(value.trim());
+          onSignedIn();
+        }}
       >
-        <h1><FormattedMessage id="app.title" /></h1>
-        <p className="muted"><FormattedMessage id="signIn.prompt" /></p>
+        <h1>
+          <FormattedMessage id="app.title" />
+        </h1>
+        <p className="muted">
+          <FormattedMessage id="signIn.prompt" />
+        </p>
         {message && <p className="error">{message}</p>}
-        <input type="password" value={value} onChange={(e) => setValue(e.target.value)}
-          autoComplete="current-password" aria-label={intl.formatMessage({ id: "signIn.tokenLabel" })} />
+        <input
+          type="password"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          autoComplete="current-password"
+          aria-label={intl.formatMessage({ id: "signIn.tokenLabel" })}
+        />
         <button type="submit" disabled={value.trim().length < 24}>
           <FormattedMessage id="signIn.submit" />
         </button>
@@ -77,26 +90,49 @@ export default function App() {
   }
 
   if (!signedIn) {
-    return <SignIn message={authMessage} onSignedIn={() => { setAuthMessage(null); setSignedIn(true); }} />;
+    return (
+      <SignIn
+        message={authMessage}
+        onSignedIn={() => {
+          setAuthMessage(null);
+          setSignedIn(true);
+        }}
+      />
+    );
   }
 
   return (
     <div className="viz-root">
       <header>
-        <h1><FormattedMessage id="app.title" /></h1>
-        <p className="muted"><FormattedMessage id="app.intro" /></p>
-        <p className="badge"><FormattedMessage id="app.badge.sampleData" /></p>
-        <p className="badge"><FormattedMessage id="app.badge.privacy" /></p>
+        <h1>
+          <FormattedMessage id="app.title" />
+        </h1>
+        <p className="muted">
+          <FormattedMessage id="app.intro" />
+        </p>
+        <p className="badge">
+          <FormattedMessage id="app.badge.sampleData" />
+        </p>
+        <p className="badge">
+          <FormattedMessage id="app.badge.privacy" />
+        </p>
       </header>
 
       <section className="card ask">
-        <form onSubmit={(e) => { e.preventDefault(); run(); }}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            run();
+          }}
+        >
           <textarea
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder={intl.formatMessage({ id: "ask.placeholder" })}
             rows={3}
-            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run(); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run();
+            }}
           />
           <button type="submit" disabled={loading || !question.trim()}>
             <FormattedMessage id={loading ? "ask.submitting" : "ask.submit"} />
@@ -106,14 +142,20 @@ export default function App() {
           {EXAMPLE_IDS.map((id) => {
             const example = intl.formatMessage({ id });
             return (
-              <button key={id} className="chip" onClick={() => run(example)} disabled={loading}>{example}</button>
+              <button key={id} className="chip" onClick={() => run(example)} disabled={loading}>
+                {example}
+              </button>
             );
           })}
         </div>
       </section>
 
       {error && <p className="error">{error}</p>}
-      {loading && <p className="muted"><FormattedMessage id="ask.working" /></p>}
+      {loading && (
+        <p className="muted">
+          <FormattedMessage id="ask.working" />
+        </p>
+      )}
       {result && <AnalysisResult result={result} />}
 
       {companies.length > 0 && <CompanyOverview companies={companies} />}

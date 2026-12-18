@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Pre-commit checks: format, lint and test the parts of the repo a commit touches.
+# Enabled by `npm install` in frontend/ (it sets core.hooksPath to .githooks), or by hand:
+#   git config core.hooksPath .githooks
+# Skip in an emergency with `git commit --no-verify`; CI runs the same checks anyway.
+set -uo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+red() { printf '\033[31m%s\033[0m\n' "$*"; }
+step() { printf '\033[1m==> %s\033[0m\n' "$*"; }
+failed=0
+fail() { red "$*"; failed=1; }
+
+# Files in this commit (added, copied, modified, renamed) and files that also have
+# unstaged changes. Those are only checked, never rewritten, so that formatting
+# cannot sneak unstaged work into the commit.
+staged=()
+while IFS= read -r f; do staged+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR)
+[ ${#staged[@]} -eq 0 ] && exit 0
+partial="$(git diff --name-only)"
+is_partial() { grep -qxF -- "$1" <<<"$partial"; }
+
+fe_write=() fe_check=() py_write=() py_check=() fe_touched=0 be_touched=0
+for f in "${staged[@]}"; do
+  case "$f" in
+    frontend/*)
+      fe_touched=1
+      case "$f" in
+        *.js|*.jsx|*.json|*.css|*.html|*.md)
+          rel="${f#frontend/}"
+          if is_partial "$f"; then fe_check+=("$rel"); else fe_write+=("$rel"); fi ;;
+      esac ;;
+    backend/*)
+      be_touched=1
+      case "$f" in
+        *.py)
+          rel="${f#backend/}"
+          if is_partial "$f"; then py_check+=("$rel"); else py_write+=("$rel"); fi ;;
+      esac ;;
+  esac
+done
+
+# ---------- backend ----------
+if [ $be_touched -eq 1 ]; then
+  venv="$root/backend/.venv/bin"
+  if [ -x "$venv/python" ]; then py="$venv/python"; else py="$(command -v python3 || command -v python)"; fi
+  if ! "$py" -m ruff --version >/dev/null 2>&1; then
+    fail "ruff not found. Run: cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt"
+  else
+    pushd backend >/dev/null
+    if [ ${#py_write[@]} -gt 0 ]; then
+      step "backend: format"
+      "$py" -m ruff check --fix --quiet "${py_write[@]}" >/dev/null 2>&1  # safe autofixes (import order etc.)
+      "$py" -m ruff format --quiet "${py_write[@]}" || fail "ruff format failed"
+      (cd "$root" && git add -- "${py_write[@]/#/backend/}")
+    fi
+    if [ ${#py_check[@]} -gt 0 ]; then
+      step "backend: format check (partially staged files)"
+      "$py" -m ruff format --check "${py_check[@]}" ||
+        fail "Run 'cd backend && ruff format <file>' and stage the result."
+    fi
+    step "backend: lint"
+    "$py" -m ruff check . || fail "ruff check failed"
+    step "backend: tests"
+    # Database tests skip themselves when Postgres is not running (counted as "skipped").
+    out="$("$py" -m pytest -q 2>&1)"; rc=$?
+    printf '%s\n' "$out" | tail -n 15
+    [ $rc -eq 0 ] || fail "backend tests failed"
+    grep -q skipped <<<"$out" && red "Note: database tests were skipped. Start Postgres to run them (see README)."
+    popd >/dev/null
+  fi
+fi
+
+# ---------- frontend ----------
+if [ $fe_touched -eq 1 ]; then
+  if [ ! -x frontend/node_modules/.bin/prettier ]; then
+    fail "frontend dependencies missing. Run: cd frontend && npm install"
+  else
+    pushd frontend >/dev/null
+    node_ok() { node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)' 2>/dev/null; }
+    # GUI git clients (VS Code etc.) keep the PATH they started with: switch to .nvmrc's Node via nvm.
+    if ! node_ok && [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]; then
+      . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" --no-use && nvm use --silent "$(cat "$root/.nvmrc")" >/dev/null 2>&1
+    fi
+    if ! node_ok; then
+      fail "Node $(node -v) is too old for the frontend tests (needs 22.12+). Run: nvm install 22"
+    fi
+    if [ ${#fe_write[@]} -gt 0 ]; then
+      step "frontend: format"
+      npx --no-install prettier --write --log-level warn --ignore-unknown "${fe_write[@]}" || fail "prettier failed"
+      (cd "$root" && git add -- "${fe_write[@]/#/frontend/}")
+    fi
+    if [ ${#fe_check[@]} -gt 0 ]; then
+      step "frontend: format check (partially staged files)"
+      npx --no-install prettier --check --ignore-unknown "${fe_check[@]}" ||
+        fail "Run 'cd frontend && npx prettier --write <file>' and stage the result."
+    fi
+    step "frontend: lint"
+    npm run --silent lint || fail "eslint failed"
+    step "frontend: tests"
+    npm test --silent || fail "frontend tests failed"
+    popd >/dev/null
+  fi
+fi
+
+if [ $failed -ne 0 ]; then
+  red "Commit blocked: fix the problems above and commit again."
+  exit 1
+fi

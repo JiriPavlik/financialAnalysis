@@ -217,9 +217,7 @@ class FinancialAgent:
                 try:
                     content = self._execute(block.name, block.input, result, masked)
                     step["ok"] = True
-                    tool_results.append(
-                        {"type": "tool_result", "tool_use_id": block.id, "content": content}
-                    )
+                    tool_results.append({"type": "tool_result", "tool_use_id": block.id, "content": content})
                 except Exception as exc:  # report tool errors back to Claude so it can fix the call
                     # Database errors can quote values from the data, so they are masked too.
                     error = self.redactor.redact(str(exc), masked)
@@ -236,9 +234,6 @@ class FinancialAgent:
                 result.steps.append(step)
             messages.append({"role": "user", "content": tool_results})
 
-        result.answer = (
-            result.answer
-            or "Stopped after the maximum number of steps. Try a narrower question."
-        )
+        result.answer = result.answer or "Stopped after the maximum number of steps. Try a narrower question."
         result.masked = masked.counts
         return result

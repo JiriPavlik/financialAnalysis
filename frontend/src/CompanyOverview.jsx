@@ -34,7 +34,10 @@ export default function CompanyOverview({ companies }) {
   useEffect(() => {
     if (!ticker) return;
     getFinancials(ticker)
-      .then((data) => { setError(null); setRows(data); })
+      .then((data) => {
+        setError(null);
+        setRows(data);
+      })
       .catch((e) => setError(errorText(intl, e)));
   }, [ticker, intl]);
 
@@ -58,12 +61,26 @@ export default function CompanyOverview({ companies }) {
       operating_margin_pct: t("overview.series.operatingMargin"),
     };
     return [
-      { id: "rev", title: intl.formatMessage({ id: "overview.chart.revenue.title" }), chart_type: "bar",
-        x_key: "period", y_keys: ["revenue", "net_income"],
-        y_label: intl.formatMessage({ id: "overview.chart.millionsLabel" }, { currency }), data, labels },
-      { id: "margin", title: intl.formatMessage({ id: "overview.chart.margin.title" }), chart_type: "line",
-        x_key: "period", y_keys: ["gross_margin_pct", "operating_margin_pct"],
-        y_label: intl.formatMessage({ id: "overview.chart.percentLabel" }), data, labels },
+      {
+        id: "rev",
+        title: intl.formatMessage({ id: "overview.chart.revenue.title" }),
+        chart_type: "bar",
+        x_key: "period",
+        y_keys: ["revenue", "net_income"],
+        y_label: intl.formatMessage({ id: "overview.chart.millionsLabel" }, { currency }),
+        data,
+        labels,
+      },
+      {
+        id: "margin",
+        title: intl.formatMessage({ id: "overview.chart.margin.title" }),
+        chart_type: "line",
+        x_key: "period",
+        y_keys: ["gross_margin_pct", "operating_margin_pct"],
+        y_label: intl.formatMessage({ id: "overview.chart.percentLabel" }),
+        data,
+        labels,
+      },
     ];
   }, [rows, intl, currency]);
 
@@ -75,9 +92,14 @@ export default function CompanyOverview({ companies }) {
   return (
     <section>
       <div className="section-head">
-        <h2><FormattedMessage id="overview.heading" /></h2>
-        <select value={ticker} onChange={(e) => setTicker(e.target.value)}
-          aria-label={intl.formatMessage({ id: "overview.companyLabel" })}>
+        <h2>
+          <FormattedMessage id="overview.heading" />
+        </h2>
+        <select
+          value={ticker}
+          onChange={(e) => setTicker(e.target.value)}
+          aria-label={intl.formatMessage({ id: "overview.companyLabel" })}
+        >
           {companies.map((c) => (
             <option key={c.ticker} value={c.ticker}>
               {intl.formatMessage({ id: "overview.companyOption" }, { name: c.name, ticker: c.ticker })}
@@ -93,20 +115,30 @@ export default function CompanyOverview({ companies }) {
       )}
       {last && (
         <div className="stats">
-          <Stat label={intl.formatMessage({ id: "overview.stat.revenue" }, { period: last.period })}
-            value={fmtNumber(last.revenue)} unit={millions}
-            delta={yearAgo ? pct(last.revenue - yearAgo.revenue, yearAgo.revenue) : null} />
-          <Stat label={intl.formatMessage({ id: "overview.stat.grossMargin" })}
-            value={pct(last.gross_profit, last.revenue)} unit={percent} />
-          <Stat label={intl.formatMessage({ id: "overview.stat.netMargin" })}
-            value={pct(last.net_income, last.revenue)} unit={percent} />
-          <Stat label={intl.formatMessage({ id: "overview.stat.liabilitiesToAssets" })}
-            value={pct(last.total_liabilities, last.total_assets)} unit={percent} />
+          <Stat
+            label={intl.formatMessage({ id: "overview.stat.revenue" }, { period: last.period })}
+            value={fmtNumber(last.revenue)}
+            unit={millions}
+            delta={yearAgo ? pct(last.revenue - yearAgo.revenue, yearAgo.revenue) : null}
+          />
+          <Stat
+            label={intl.formatMessage({ id: "overview.stat.grossMargin" })}
+            value={pct(last.gross_profit, last.revenue)}
+            unit={percent}
+          />
+          <Stat
+            label={intl.formatMessage({ id: "overview.stat.netMargin" })}
+            value={pct(last.net_income, last.revenue)}
+            unit={percent}
+          />
+          <Stat
+            label={intl.formatMessage({ id: "overview.stat.liabilitiesToAssets" })}
+            value={pct(last.total_liabilities, last.total_assets)}
+            unit={percent}
+          />
         </div>
       )}
-      <div className="charts">
-        {rows.length > 0 && charts.map((c) => <ChartCard key={c.id} chart={c} />)}
-      </div>
+      <div className="charts">{rows.length > 0 && charts.map((c) => <ChartCard key={c.id} chart={c} />)}</div>
     </section>
   );
 }

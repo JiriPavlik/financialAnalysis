@@ -25,6 +25,7 @@ from .test_app import (  # noqa: E402
 
 # ---------- masking ----------
 
+
 def test_patterns_are_masked_but_financial_figures_are_not():
     text = (
         "Reach me at jan.novak@example.com or +420 602 123 456. Card 4111 1111 1111 1111, "
@@ -49,6 +50,7 @@ def test_known_customer_names_are_masked():
 
 # ---------- database ----------
 
+
 @pytest.mark.parametrize("table", ["customers", "customer_orders", "documents", "document_chunks"])
 def test_agent_role_cannot_read_raw_tables(table):
     with pytest.raises(ValueError, match="permission denied"):
@@ -58,8 +60,16 @@ def test_agent_role_cannot_read_raw_tables(table):
 def test_customer_view_has_no_identifiers_and_suppresses_small_groups():
     rows = db.run_select("SELECT * FROM customer_segment_summary")
     assert rows
-    assert set(rows[0]) == {"company", "segment", "region", "period", "customers", "orders",
-                            "revenue_usd", "avg_order_usd"}
+    assert set(rows[0]) == {
+        "company",
+        "segment",
+        "region",
+        "period",
+        "customers",
+        "orders",
+        "revenue_usd",
+        "avg_order_usd",
+    }
     assert min(r["customers"] for r in rows) >= db.MIN_GROUP_SIZE
     # Liberec has too few customers for any group to be shown.
     assert not any(r["region"] == "Liberec" for r in rows)
@@ -78,19 +88,25 @@ def test_stored_document_chunks_contain_no_personal_data():
 
 # ---------- API ----------
 
+
 def test_api_requires_token():
     client = TestClient(app)
     assert client.get("/api/health").status_code == 200
-    for method, path in [("get", "/api/companies"), ("get", "/api/financials/NWR"),
-                         ("post", "/api/analyze"), ("post", "/api/documents/search")]:
+    for method, path in [
+        ("get", "/api/companies"),
+        ("get", "/api/financials/NWR"),
+        ("post", "/api/analyze"),
+        ("post", "/api/documents/search"),
+    ]:
         assert getattr(client, method)(path).status_code == 401
         assert getattr(client, method)(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
 
 
 def test_cors_rejects_unknown_origins():
     client = TestClient(app)
-    r = client.options("/api/analyze", headers={"Origin": "https://evil.example",
-                                                "Access-Control-Request-Method": "POST"})
+    r = client.options(
+        "/api/analyze", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"}
+    )
     assert "access-control-allow-origin" not in r.headers
 
 
@@ -104,21 +120,32 @@ def test_api_docs_are_off_by_default():
 
 
 def test_log_records_are_masked():
-    record = logging.LogRecord("x", logging.INFO, __file__, 1, "user %s called from %s",
-                               ("eva.novakova@example.com", "+420 602 123 456"), None)
+    record = logging.LogRecord(
+        "x", logging.INFO, __file__, 1, "user %s called from %s", ("eva.novakova@example.com", "+420 602 123 456"), None
+    )
     PiiMaskingFilter().filter(record)
     assert record.getMessage() == "user [EMAIL] called from [PHONE]"
 
 
 # ---------- what reaches Claude ----------
 
+
 def test_claude_only_sees_masked_data():
     with db.owner_conn() as conn:
         c = conn.execute("SELECT full_name, email FROM customers LIMIT 1").fetchone()
     fake = FakeMessages()
     fake.script = [
-        _msg("tool_use", [NS(type="tool_use", id="t1", name="search_documents",
-                             input={"query": "loyalty points complaint", "company": "NWR", "top_k": 8})]),
+        _msg(
+            "tool_use",
+            [
+                NS(
+                    type="tool_use",
+                    id="t1",
+                    name="search_documents",
+                    input={"query": "loyalty points complaint", "company": "NWR", "top_k": 8},
+                )
+            ],
+        ),
         _msg("end_turn", [NS(type="text", text="Done.")]),
     ]
     agent = FinancialAgent(client=NS(beta=NS(messages=fake)))

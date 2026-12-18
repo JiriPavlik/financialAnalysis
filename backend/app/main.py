@@ -30,7 +30,7 @@ ACCESS_TOKEN = os.environ.get("APP_ACCESS_TOKEN", "")
 if len(ACCESS_TOKEN) < 24:
     raise RuntimeError(
         "Set APP_ACCESS_TOKEN to a random value of at least 24 characters, "
-        "e.g. `python -c \"import secrets; print(secrets.token_urlsafe(32))\"`."
+        'e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`.'
     )
 
 _bearer = HTTPBearer(auto_error=False)

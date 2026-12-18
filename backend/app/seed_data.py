@@ -64,11 +64,21 @@ def generate_rows() -> list[tuple]:
                     shares *= 1.004  # mild dilution from equity raises
                 rows.append(
                     (
-                        ticker, year, q, f"{year}-Q{q}",
-                        round(revenue, 1), round(cost, 1), round(gross, 1),
-                        round(opex, 1), round(op_income, 1), round(net, 1),
-                        round(assets, 1), round(liabilities, 1), round(cash, 1),
-                        round(ocf, 1), round(shares, 1),
+                        ticker,
+                        year,
+                        q,
+                        f"{year}-Q{q}",
+                        round(revenue, 1),
+                        round(cost, 1),
+                        round(gross, 1),
+                        round(opex, 1),
+                        round(op_income, 1),
+                        round(net, 1),
+                        round(assets, 1),
+                        round(liabilities, 1),
+                        round(cash, 1),
+                        round(ocf, 1),
+                        round(shares, 1),
                     )
                 )
                 q_index += 1
@@ -76,15 +86,18 @@ def generate_rows() -> list[tuple]:
 
 
 NAMES = [
-    (["Jana", "Eva", "Lucie", "Kateřina", "Tereza", "Anna", "Veronika", "Barbora", "Michaela"],
-     ["Nováková", "Dvořáková", "Procházková", "Veselá", "Němcová", "Pokorná", "Jelínková", "Benešová"]),
-    (["Petr", "Tomáš", "Martin", "Jakub", "Lukáš", "David", "Ondřej", "Jan", "Filip"],
-     ["Novák", "Svoboda", "Černý", "Kučera", "Horák", "Marek", "Král", "Růžička"]),
+    (
+        ["Jana", "Eva", "Lucie", "Kateřina", "Tereza", "Anna", "Veronika", "Barbora", "Michaela"],
+        ["Nováková", "Dvořáková", "Procházková", "Veselá", "Němcová", "Pokorná", "Jelínková", "Benešová"],
+    ),
+    (
+        ["Petr", "Tomáš", "Martin", "Jakub", "Lukáš", "David", "Ondřej", "Jan", "Filip"],
+        ["Novák", "Svoboda", "Černý", "Kučera", "Horák", "Marek", "Král", "Růžička"],
+    ),
 ]
 # Liberec gets very few customers on purpose: its groups fall below MIN_GROUP_SIZE and are
 # suppressed by the customer_segment_summary view.
-REGIONS = [("Prague", 0.38), ("Brno", 0.22), ("Ostrava", 0.15), ("Plzeň", 0.12),
-           ("Olomouc", 0.12), ("Liberec", 0.01)]
+REGIONS = [("Prague", 0.38), ("Brno", 0.22), ("Ostrava", 0.15), ("Plzeň", 0.12), ("Olomouc", 0.12), ("Liberec", 0.01)]
 SEGMENTS = [("Standard", 0.6), ("Silver", 0.28), ("Gold", 0.12)]
 CATEGORIES = ["Grocery", "Home", "Apparel", "Electronics"]
 
@@ -102,21 +115,31 @@ def generate_customers(rng: random.Random, n: int = 400) -> tuple[list[tuple], l
         first, last = rng.choice(firsts), rng.choice(lasts)
         region = rng.choices([r for r, _ in REGIONS], [w for _, w in REGIONS])[0]
         segment = rng.choices([s for s, _ in SEGMENTS], [w for _, w in SEGMENTS])[0]
-        customers.append((
-            cid, "NWR", f"{first} {last}",
-            _ascii(f"{first}.{last}{cid}@example.com".lower()),
-            f"+420 6{rng.randint(0, 99):02d} {rng.randint(100, 999)} {rng.randint(100, 999)}",
-            f"CZ{rng.randint(10, 99)} 0800 0000 "
-            f"{rng.randint(1000, 9999)} {rng.randint(1000, 9999)} {rng.randint(1000, 9999)}",
-            region, segment, f"202{rng.randint(0, 2)}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}",
-        ))
+        customers.append(
+            (
+                cid,
+                "NWR",
+                f"{first} {last}",
+                _ascii(f"{first}.{last}{cid}@example.com".lower()),
+                f"+420 6{rng.randint(0, 99):02d} {rng.randint(100, 999)} {rng.randint(100, 999)}",
+                f"CZ{rng.randint(10, 99)} 0800 0000 "
+                f"{rng.randint(1000, 9999)} {rng.randint(1000, 9999)} {rng.randint(1000, 9999)}",
+                region,
+                segment,
+                f"202{rng.randint(0, 2)}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}",
+            )
+        )
         base = {"Standard": 35, "Silver": 60, "Gold": 110}[segment]
         for _ in range(rng.randint(4, 40)):
             year, month = rng.choice([2023, 2024, 2025]), rng.randint(1, 12)
-            orders.append((
-                cid, f"{year}-{month:02d}-{rng.randint(1, 28):02d}", rng.choice(CATEGORIES),
-                round(base * rng.uniform(0.3, 2.5), 2),
-            ))
+            orders.append(
+                (
+                    cid,
+                    f"{year}-{month:02d}-{rng.randint(1, 28):02d}",
+                    rng.choice(CATEGORIES),
+                    round(base * rng.uniform(0.3, 2.5), 2),
+                )
+            )
     return customers, orders
 
 
@@ -141,8 +164,7 @@ def seed(only_if_empty: bool = False) -> None:
                     [(t, n, s) for t, n, s, *_ in COMPANIES],
                 )
                 cur.executemany(
-                    "INSERT INTO quarterly_financials VALUES "
-                    "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    "INSERT INTO quarterly_financials VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                     generate_rows(),
                 )
                 print("Loaded sample financial data.")
@@ -151,8 +173,7 @@ def seed(only_if_empty: bool = False) -> None:
                 customers, orders = generate_customers(random.Random(7))
                 cur.executemany("INSERT INTO customers VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", customers)
                 cur.executemany(
-                    "INSERT INTO customer_orders (customer_id, order_date, category, amount_usd) "
-                    "VALUES (%s,%s,%s,%s)",
+                    "INSERT INTO customer_orders (customer_id, order_date, category, amount_usd) VALUES (%s,%s,%s,%s)",
                     orders,
                 )
                 print("Loaded sample customer data.")

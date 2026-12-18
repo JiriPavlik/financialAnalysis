@@ -20,12 +20,10 @@ from . import db
 from .embeddings import get_embedder
 from .privacy import get_redactor
 
-DOCS_DIR = Path(
-    os.environ.get("DOCS_DIR", Path(__file__).resolve().parent.parent / "data" / "docs")
-)
+DOCS_DIR = Path(os.environ.get("DOCS_DIR", Path(__file__).resolve().parent.parent / "data" / "docs"))
 MAX_CHUNK_CHARS = 1500
-RRF_K = 60          # standard Reciprocal Rank Fusion constant
-CANDIDATES = 20     # how many hits each search contributes before fusion
+RRF_K = 60  # standard Reciprocal Rank Fusion constant
+CANDIDATES = 20  # how many hits each search contributes before fusion
 
 
 def document_schema(dim: int) -> str:
@@ -61,6 +59,7 @@ CREATE INDEX IF NOT EXISTS document_chunks_tsv_idx ON document_chunks USING gin 
 
 
 # ---------- chunking ----------
+
 
 @dataclass
 class Chunk:
@@ -155,10 +154,7 @@ def search(query: str, top_k: int = 5, company: str | None = None) -> list[dict]
                 "top_k": top_k,
             },
         ).fetchall()
-    return [
-        {**r, "id": f"{r['source']}#{r['id']}", "score": round(float(r["score"]), 4)}
-        for r in rows
-    ]
+    return [{**r, "id": f"{r['source']}#{r['id']}", "score": round(float(r["score"]), 4)} for r in rows]
 
 
 def chunk_count() -> int:

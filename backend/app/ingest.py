@@ -1,7 +1,7 @@
 """Load documents from DOCS_DIR into Postgres with embeddings.
 
-    python -m app.ingest            # add new or changed files, remove deleted ones
-    python -m app.ingest --rebuild  # drop and re-embed everything (after changing the embedding model)
+python -m app.ingest            # add new or changed files, remove deleted ones
+python -m app.ingest --rebuild  # drop and re-embed everything (after changing the embedding model)
 """
 
 from __future__ import annotations
@@ -26,8 +26,7 @@ def ingest(docs_dir: Path = DOCS_DIR, rebuild: bool = False) -> dict:
         conn.execute(document_schema(embedder.dim))
 
         existing = {
-            r["source"]: r
-            for r in conn.execute("SELECT id, source, content_hash, embedding_model FROM documents")
+            r["source"]: r for r in conn.execute("SELECT id, source, content_hash, embedding_model FROM documents")
         }
         seen = set()
         for path in sorted(docs_dir.glob("**/*")):

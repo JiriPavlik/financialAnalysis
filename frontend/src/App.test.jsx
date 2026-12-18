@@ -33,7 +33,12 @@ function stubApi() {
 // A missing or broken message id fails the test instead of only logging a warning.
 function renderApp() {
   return render(
-    <I18nProvider locale="en" onError={(err) => { throw err; }}>
+    <I18nProvider
+      locale="en"
+      onError={(err) => {
+        throw err;
+      }}
+    >
       <App />
     </I18nProvider>,
   );
@@ -70,7 +75,10 @@ describe("app smoke test", () => {
 
   it("goes back to sign-in when the API rejects the token", async () => {
     sessionStorage.setItem("fa_access_token", TOKEN);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 401 })),
+    );
     renderApp();
 
     expect(await screen.findByText(en["error.signInRequired"])).toBeInTheDocument();

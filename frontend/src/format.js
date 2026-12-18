@@ -6,6 +6,9 @@ export const fmtNumber = (v) =>
     : v;
 
 export const prettyKey = (k) =>
-  k.replace(/_/g, " ").replace(/\bpct\b/, "%").replace(/^\w/, (c) => c.toUpperCase());
+  k
+    .replace(/_/g, " ")
+    .replace(/\bpct\b/, "%")
+    .replace(/^\w/, (c) => c.toUpperCase());
 
 export const pct = (a, b) => (b ? Math.round((1000 * a) / b) / 10 : null);

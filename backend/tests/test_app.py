@@ -84,18 +84,45 @@ class FakeMessages:
     def __init__(self):
         self.calls = []
         self.script = [
-            _msg("tool_use", [NS(type="tool_use", id="t1", name="query_database", input={
-                "sql": "SELECT period, revenue FROM quarterly_financials WHERE ticker='NWR'",
-                "purpose": "revenue"})]),
-            _msg("tool_use", [
-                NS(type="tool_use", id="t2", name="search_documents",
-                   input={"query": "gross margin freight", "company": "NWR", "top_k": 3}),
-                NS(type="tool_use", id="t3", name="create_chart", input={
-                    "title": "NWR gross margin", "chart_type": "line",
-                    "sql": "SELECT period, round(100*gross_profit/revenue,1) AS gross_margin_pct "
-                           "FROM quarterly_financials WHERE ticker='NWR' ORDER BY period",
-                    "x_key": "period", "y_keys": ["gross_margin_pct"], "y_label": "%"}),
-            ]),
+            _msg(
+                "tool_use",
+                [
+                    NS(
+                        type="tool_use",
+                        id="t1",
+                        name="query_database",
+                        input={
+                            "sql": "SELECT period, revenue FROM quarterly_financials WHERE ticker='NWR'",
+                            "purpose": "revenue",
+                        },
+                    )
+                ],
+            ),
+            _msg(
+                "tool_use",
+                [
+                    NS(
+                        type="tool_use",
+                        id="t2",
+                        name="search_documents",
+                        input={"query": "gross margin freight", "company": "NWR", "top_k": 3},
+                    ),
+                    NS(
+                        type="tool_use",
+                        id="t3",
+                        name="create_chart",
+                        input={
+                            "title": "NWR gross margin",
+                            "chart_type": "line",
+                            "sql": "SELECT period, round(100*gross_profit/revenue,1) AS gross_margin_pct "
+                            "FROM quarterly_financials WHERE ticker='NWR' ORDER BY period",
+                            "x_key": "period",
+                            "y_keys": ["gross_margin_pct"],
+                            "y_label": "%",
+                        },
+                    ),
+                ],
+            ),
             _msg("end_turn", [NS(type="text", text="Margins dipped in 2024. [source: NWR_annual_report_2024.md]")]),
         ]
 

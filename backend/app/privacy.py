@@ -31,7 +31,7 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
-NER_MODE = os.environ.get("PII_NER", "spacy").lower()          # spacy | off
+NER_MODE = os.environ.get("PII_NER", "spacy").lower()  # spacy | off
 NER_MODEL = os.environ.get("PII_NER_MODEL", "en_core_web_sm")  # xx_ent_wiki_sm for multilingual text
 NER_LABELS = {"PERSON", "PER"}
 
@@ -40,8 +40,8 @@ IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})
 CARD = re.compile(r"\b\d(?:[ -]?\d){12,18}\b")
 PHONE = re.compile(r"(?<![\w.])\+?\d{1,3}?[ .-]?\(?\d{2,4}\)?(?:[ .-]?\d{2,4}){2,4}(?![\w.])")
 NATIONAL_ID = re.compile(
-    r"\b(?:\d{3}-\d{2}-\d{4}"      # US SSN
-    r"|\d{6}/\d{3,4})\b"           # CZ/SK birth number (rodné číslo)
+    r"\b(?:\d{3}-\d{2}-\d{4}"  # US SSN
+    r"|\d{6}/\d{3,4})\b"  # CZ/SK birth number (rodné číslo)
 )
 
 
@@ -115,9 +115,7 @@ class Redactor:
         # Longest first, so "Jana Nováková" is replaced before "Jana".
         self._known = sorted((known_identifiers or {}).items(), key=lambda kv: -len(kv[0]))
         self._known_re = (
-            re.compile("|".join(re.escape(k) for k, _ in self._known), re.IGNORECASE)
-            if self._known
-            else None
+            re.compile("|".join(re.escape(k) for k, _ in self._known), re.IGNORECASE) if self._known else None
         )
         self._labels = {k.lower(): v for k, v in self._known}
 
@@ -127,10 +125,12 @@ class Redactor:
             return text
 
         if self._known_re:
+
             def known(m: re.Match) -> str:
                 label = self._labels[m.group(0).lower()]
                 stats.add(label)
                 return f"[{label}]"
+
             text = self._known_re.sub(known, text)
 
         def sub(pattern: re.Pattern, label: str, check=None):

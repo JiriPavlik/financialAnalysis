@@ -122,12 +122,32 @@ cd backend && python -m pytest
 `tests/test_smoke.py` needs no database or API key: it checks that the API starts, that
 every data endpoint rejects a missing or wrong token, and that the API docs are off.
 
-### Lint and frontend tests
+### Formatting, lint and frontend tests
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && ruff check .   # settings in backend/pyproject.toml
-cd frontend && npm run lint && npm test
+cd backend && pip install -r requirements-dev.txt && ruff format . && ruff check .   # settings in backend/pyproject.toml
+cd frontend && npm run format && npm run lint && npm test                          # Prettier: frontend/.prettierrc.json
 ```
+
+The frontend needs Node 22.12 or later (`nvm use` reads `.nvmrc`). In VS Code, install the
+recommended extensions (Prettier, Ruff, ESLint) and files are formatted on save
+(`.vscode/settings.json`).
+
+### Pre-commit hook
+
+`npm install` in `frontend/` turns on the hook in `.githooks/pre-commit` (or run
+`git config core.hooksPath .githooks`). Before each commit it checks only the parts the
+commit touches:
+
+- **backend/**: formats the staged Python files with Ruff, then runs `ruff check .` and `pytest`
+- **frontend/**: formats the staged files with Prettier, then runs `npm run lint` and `npm test`
+
+Formatted files are staged again automatically. A file that also has unstaged changes is only
+checked, not rewritten, so the hook never commits work you didn't stage. If Postgres isn't
+running, the database tests are skipped and listed as SKIPPED. If it is running, they reset
+the sample data, just like running `pytest` by hand. The hook expects the backend venv in
+`backend/.venv`. Skip it in an emergency with `git commit --no-verify`. CI runs the same
+checks, including `ruff format --check` and `npm run format:check`.
 
 ESLint (`frontend/eslint.config.js`) also fails on any literal text in JSX, so every
 user-facing string has to go through react-intl. `npm test` runs a Vitest smoke test that

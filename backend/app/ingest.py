@@ -12,12 +12,14 @@ from pathlib import Path
 
 from . import db
 from .embeddings import get_embedder
+from .privacy import RedactionStats, get_redactor
 from .rag import DOCS_DIR, document_schema, parse_front_matter, split_sections, to_pgvector
 
 
 def ingest(docs_dir: Path = DOCS_DIR, rebuild: bool = False) -> dict:
     embedder = get_embedder()
-    stats = {"added": 0, "updated": 0, "unchanged": 0, "removed": 0, "chunks": 0}
+    redactor = get_redactor(refresh=True)
+    stats = {"added": 0, "updated": 0, "unchanged": 0, "removed": 0, "chunks": 0, "masked_items": 0}
     with db.owner_conn() as conn:
         if rebuild:
             conn.execute("DROP TABLE IF EXISTS document_chunks, documents")
@@ -41,6 +43,11 @@ def ingest(docs_dir: Path = DOCS_DIR, rebuild: bool = False) -> dict:
                 continue
 
             meta, body = parse_front_matter(raw)
+            # Mask personal data BEFORE it is embedded or stored: the database, the embedding
+            # model and later the Claude API only ever see the masked text.
+            masked = RedactionStats()
+            body = redactor.redact(body, masked)
+            stats["masked_items"] += masked.total
             chunks = split_sections(body)
             vectors = embedder.embed_documents([f"{c.section}\n{c.text}" for c in chunks])
             if old:
@@ -50,7 +57,7 @@ def ingest(docs_dir: Path = DOCS_DIR, rebuild: bool = False) -> dict:
                    VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
                 (
                     source,
-                    meta.get("title", path.stem),
+                    redactor.redact(meta.get("title", path.stem)),
                     meta.get("company", "").upper(),
                     meta.get("year", ""),
                     meta.get("type", ""),
@@ -64,7 +71,7 @@ def ingest(docs_dir: Path = DOCS_DIR, rebuild: bool = False) -> dict:
                        VALUES (%s, %s, %s, %s, %s::vector)""",
                     [
                         (doc_id, i, c.section, c.text, to_pgvector(v))
-                        for i, (c, v) in enumerate(zip(chunks, vectors))
+                        for i, (c, v) in enumerate(zip(chunks, vectors, strict=True))
                     ],
                 )
             stats["updated" if old else "added"] += 1

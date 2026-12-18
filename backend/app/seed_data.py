@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import random
+import unicodedata
 
 from . import db
 
@@ -74,36 +75,93 @@ def generate_rows() -> list[tuple]:
     return rows
 
 
-def is_empty() -> bool:
-    with db.owner_conn() as conn:
-        if not conn.execute("SELECT to_regclass('quarterly_financials') AS t").fetchone()["t"]:
-            return True
-        return not conn.execute("SELECT 1 FROM quarterly_financials LIMIT 1").fetchone()
+NAMES = [
+    (["Jana", "Eva", "Lucie", "Kateřina", "Tereza", "Anna", "Veronika", "Barbora", "Michaela"],
+     ["Nováková", "Dvořáková", "Procházková", "Veselá", "Němcová", "Pokorná", "Jelínková", "Benešová"]),
+    (["Petr", "Tomáš", "Martin", "Jakub", "Lukáš", "David", "Ondřej", "Jan", "Filip"],
+     ["Novák", "Svoboda", "Černý", "Kučera", "Horák", "Marek", "Král", "Růžička"]),
+]
+# Liberec gets very few customers on purpose: its groups fall below MIN_GROUP_SIZE and are
+# suppressed by the customer_segment_summary view.
+REGIONS = [("Prague", 0.38), ("Brno", 0.22), ("Ostrava", 0.15), ("Plzeň", 0.12),
+           ("Olomouc", 0.12), ("Liberec", 0.01)]
+SEGMENTS = [("Standard", 0.6), ("Silver", 0.28), ("Gold", 0.12)]
+CATEGORIES = ["Grocery", "Home", "Apparel", "Electronics"]
 
 
-def seed() -> None:
+def _ascii(text: str) -> str:
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+
+
+def generate_customers(rng: random.Random, n: int = 400) -> tuple[list[tuple], list[tuple]]:
+    """Synthetic loyalty-programme customers of Northwind Retail. All personal data is fake;
+    emails use the reserved example.com domain."""
+    customers, orders = [], []
+    for cid in range(1, n + 1):
+        firsts, lasts = rng.choice(NAMES)
+        first, last = rng.choice(firsts), rng.choice(lasts)
+        region = rng.choices([r for r, _ in REGIONS], [w for _, w in REGIONS])[0]
+        segment = rng.choices([s for s, _ in SEGMENTS], [w for _, w in SEGMENTS])[0]
+        customers.append((
+            cid, "NWR", f"{first} {last}",
+            _ascii(f"{first}.{last}{cid}@example.com".lower()),
+            f"+420 6{rng.randint(0, 99):02d} {rng.randint(100, 999)} {rng.randint(100, 999)}",
+            f"CZ{rng.randint(10, 99)} 0800 0000 "
+            f"{rng.randint(1000, 9999)} {rng.randint(1000, 9999)} {rng.randint(1000, 9999)}",
+            region, segment, f"202{rng.randint(0, 2)}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}",
+        ))
+        base = {"Standard": 35, "Silver": 60, "Gold": 110}[segment]
+        for _ in range(rng.randint(4, 40)):
+            year, month = rng.choice([2023, 2024, 2025]), rng.randint(1, 12)
+            orders.append((
+                cid, f"{year}-{month:02d}-{rng.randint(1, 28):02d}", rng.choice(CATEGORIES),
+                round(base * rng.uniform(0.3, 2.5), 2),
+            ))
+    return customers, orders
+
+
+def _count(conn, table: str) -> int:
+    return conn.execute(f"SELECT count(*) AS n FROM {table}").fetchone()["n"]  # noqa: S608  (fixed table names only)
+
+
+def seed(only_if_empty: bool = False) -> None:
+    """Create the schema, load sample data and (re)apply the read-only role.
+
+    With only_if_empty, tables that already hold data are left alone. That makes it safe
+    to run on every start, and it also upgrades a database created by an older version.
+    """
     with db.owner_conn() as conn:
         conn.execute(db.FINANCIAL_SCHEMA)
-        conn.execute("TRUNCATE quarterly_financials, companies")
+        db.create_customer_schema(conn)
         with conn.cursor() as cur:
-            cur.executemany(
-                "INSERT INTO companies (ticker, name, sector, currency) VALUES (%s, %s, %s, 'USD')",
-                [(t, n, s) for t, n, s, *_ in COMPANIES],
-            )
-            cur.executemany(
-                "INSERT INTO quarterly_financials VALUES "
-                "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                generate_rows(),
-            )
+            if not only_if_empty or _count(conn, "companies") == 0:
+                cur.execute("TRUNCATE customer_orders, customers, quarterly_financials, companies RESTART IDENTITY")
+                cur.executemany(
+                    "INSERT INTO companies (ticker, name, sector, currency) VALUES (%s, %s, %s, 'USD')",
+                    [(t, n, s) for t, n, s, *_ in COMPANIES],
+                )
+                cur.executemany(
+                    "INSERT INTO quarterly_financials VALUES "
+                    "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    generate_rows(),
+                )
+                print("Loaded sample financial data.")
+            if not only_if_empty or _count(conn, "customers") == 0:
+                cur.execute("TRUNCATE customer_orders, customers RESTART IDENTITY")
+                customers, orders = generate_customers(random.Random(7))
+                cur.executemany("INSERT INTO customers VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", customers)
+                cur.executemany(
+                    "INSERT INTO customer_orders (customer_id, order_date, category, amount_usd) "
+                    "VALUES (%s,%s,%s,%s)",
+                    orders,
+                )
+                print("Loaded sample customer data.")
         db.ensure_readonly_role(conn)
-    print("Seeded sample financial data and the read-only role.")
+    print("Schema and read-only role are up to date.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--if-empty", action="store_true")
+    parser.add_argument("--if-empty", action="store_true", help="only load tables that are empty")
     args = parser.parse_args()
-    if args.if_empty and not is_empty():
-        print("Financial tables already have data; skipping seed.")
-    else:
-        seed()
+    seed(only_if_empty=args.if_empty)

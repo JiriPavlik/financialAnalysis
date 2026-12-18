@@ -5,7 +5,9 @@ Anthropic does not offer an embeddings model, so this module supports:
 * fastembed (default): runs locally on CPU, no API key. Downloads the model
   (BAAI/bge-small-en-v1.5, 384 dimensions, ~70 MB) from Hugging Face on first use.
 * voyage: Voyage AI's hosted models, which Anthropic recommends for retrieval.
-  Needs VOYAGE_API_KEY. voyage-3.5 returns 1024 dimensions.
+  Needs VOYAGE_API_KEY. voyage-3.5 returns 1024 dimensions. Because document
+  text then leaves your infrastructure, it also needs
+  ALLOW_EXTERNAL_EMBEDDINGS=true. Text is masked for personal data first either way.
 * hash: a deterministic bag-of-words hash. Only for tests and offline demos;
   it matches words, not meaning.
 
@@ -79,7 +81,7 @@ class HashEmbedder:
         v = [0.0] * self.dim
         for tok in self._token.findall(text.lower()):
             tok = tok[:6]  # crude stemming: 'declined' and 'decline' share a bucket
-            h = int(hashlib.md5(tok.encode()).hexdigest(), 16)
+            h = int(hashlib.md5(tok.encode(), usedforsecurity=False).hexdigest(), 16)
             v[h % self.dim] += 1.0 if (h >> 64) & 1 else -1.0
         norm = math.sqrt(sum(x * x for x in v)) or 1.0
         return [x / norm for x in v]
@@ -96,6 +98,11 @@ def get_embedder() -> Embedder:
     if PROVIDER == "fastembed":
         return FastEmbedEmbedder()
     if PROVIDER == "voyage":
+        if os.environ.get("ALLOW_EXTERNAL_EMBEDDINGS", "").lower() != "true":
+            raise RuntimeError(
+                "EMBEDDING_PROVIDER=voyage sends document text to an outside service. "
+                "Set ALLOW_EXTERNAL_EMBEDDINGS=true to confirm that is allowed for your data."
+            )
         return VoyageEmbedder()
     if PROVIDER == "hash":
         return HashEmbedder()

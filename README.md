@@ -11,10 +11,17 @@ and then writes a Markdown analysis with citations. The UI shows the answer,
 the charts (each with a table view), the document passages used, and every
 step the agent took.
 
-> **Sample data.** The database is seeded with three fictional companies and
-> synthetic quarterly figures for 2023 to 2025, and `backend/data/docs/` holds
-> short made-up reports about them. Replace both with your real data (see
+> **Sample data.** The database is seeded with three fictional companies,
+> synthetic quarterly figures for 2023 to 2025, and 400 fake loyalty-programme
+> customers (names, e-mails, phones, IBANs) to exercise the privacy controls.
+> `backend/data/docs/` holds short made-up reports, including a customer
+> service log with personal data. Replace all of it with your real data (see
 > "Using your own data").
+
+> **Customer data protection.** Personal data never reaches Claude: the agent
+> sees customers only as aggregated, k-anonymous statistics, and all text is
+> masked for personal data before it is embedded, stored or sent. Every API
+> call needs an access token. See [PRIVACY.md](PRIVACY.md) for each measure.
 
 ## Architecture
 
@@ -27,7 +34,9 @@ FastAPI backend ── Claude (Messages API, tool use loop)
    ▼
 PostgreSQL 17 + pgvector
    ├─ companies, quarterly_financials   ← agent SQL, via a SELECT-only role
-   └─ documents, document_chunks        ← embeddings (vector) + full-text (tsvector)
+   ├─ customer_segment_summary (view)   ← agent SQL: aggregated, groups of 5+ only
+   ├─ customers, customer_orders        ← personal data: not readable by the agent
+   └─ documents, document_chunks        ← masked text: embeddings + full-text
 ```
 
 - **One database for both.** Financial tables and document embeddings live in
@@ -57,7 +66,9 @@ backend/
     rag.py           Document schema, chunking, hybrid search
     embeddings.py    fastembed / voyage / hash embedders
     ingest.py        Loads data/docs into Postgres with embeddings
-    seed_data.py     Sample financial data
+    privacy.py       Personal-data masking (known customers, patterns, NER)
+    logging_setup.py Log filter that masks personal data
+    seed_data.py     Sample financial and customer data
   data/docs/         Sample documents (Markdown with front matter)
   tests/             Tests against a real Postgres (no Claude API key needed)
 frontend/            React + Vite + Recharts, served by nginx in Docker
@@ -69,22 +80,25 @@ Requirements: Docker Desktop (or Docker Engine with Compose v2.24+) and an
 Anthropic API key from console.anthropic.com.
 
 ```bash
-cp .env.example .env          # put your ANTHROPIC_API_KEY in it
+cp .env.example .env
+# Fill in ANTHROPIC_API_KEY, APP_ACCESS_TOKEN, POSTGRES_PASSWORD and READONLY_PASSWORD.
+# Generate random values with: python -c "import secrets; print(secrets.token_urlsafe(32))"
 docker compose up --build
 ```
 
-Open http://localhost:8080. On first start the backend seeds the sample data,
-downloads the embedding model (~70 MB, cached in a volume) and ingests the
-documents. Postgres is also exposed on `localhost:5432`
-(user `finance`, password `finance`) for psql or a DB client.
+Open http://localhost:8080 and sign in with your `APP_ACCESS_TOKEN`. On first
+start the backend seeds the sample data, downloads the embedding model (~70 MB,
+cached in a volume) and ingests the documents, masking personal data on the
+way. Only the frontend is published, on `127.0.0.1:8080`; the database and the
+backend are not reachable from outside Docker.
 
 ## Run it for development
 
 Database in Docker, backend and frontend on your machine with hot reload:
 
 ```bash
-cp .env.example .env               # add ANTHROPIC_API_KEY
-docker compose up -d db
+cp .env.example .env               # fill in the keys and passwords; uncomment CORS_ORIGINS
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db   # Postgres on localhost:5432
 
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
@@ -99,11 +113,34 @@ npm run dev                        # http://localhost:5173
 ```
 
 Tests (need the `db` container running; they use the offline hash embedder and
-reset the sample data):
+reset the sample data). `tests/test_privacy.py` checks each privacy control:
 
 ```bash
 cd backend && python -m pytest
 ```
+
+`tests/test_smoke.py` needs no database or API key: it checks that the API starts, that
+every data endpoint rejects a missing or wrong token, and that the API docs are off.
+
+### Lint and frontend tests
+
+```bash
+cd backend && pip install -r requirements-dev.txt && ruff check .   # settings in backend/pyproject.toml
+cd frontend && npm run lint && npm test
+```
+
+ESLint (`frontend/eslint.config.js`) also fails on any literal text in JSX, so every
+user-facing string has to go through react-intl. `npm test` runs a Vitest smoke test that
+renders the app with a stubbed API (sign-in, main screen, 401 handling) and checks that
+`en.json` and the code use exactly the same message ids. GitHub Actions
+(`.github/workflows/ci.yml`) runs all of this on every pull request.
+
+### Translations
+
+All UI text lives in `frontend/src/i18n/en.json`, keyed by id and written in ICU message
+syntax (plurals, numbers, rich-text tags). To add a language, copy it to e.g. `cs.json`,
+translate the values and register it in `frontend/src/i18n/locales.js`; the browser's
+language picks it. Error details sent by the backend stay in English.
 
 ## Configuration
 
@@ -112,15 +149,22 @@ Set these in `.env`. The backend loads it for local runs and Docker Compose pass
 | Variable | Default | Meaning |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | none | Claude API key |
+| `APP_ACCESS_TOKEN` | none (required) | Token for the web UI and API, at least 24 characters |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | Model for the agent |
 | `CLAUDE_EFFORT` | `high` | `low` / `medium` / `high` / `xhigh` / `max`. Lower is faster and cheaper |
 | `AGENT_MAX_STEPS` | `12` | Max model calls per question |
 | `EMBEDDING_PROVIDER` | `fastembed` | `fastembed`, `voyage` or `hash` (tests only) |
 | `EMBEDDING_MODEL` | provider default | e.g. `BAAI/bge-small-en-v1.5`, `voyage-3.5` |
 | `VOYAGE_API_KEY` | none | Needed for `voyage` |
-| `DATABASE_URL` | `postgresql://finance:finance@localhost:5432/finance` | Owner connection |
-| `READONLY_DATABASE_URL` | `postgresql://analyst_ro:analyst_ro@localhost:5432/finance` | Agent SQL connection |
-| `POSTGRES_PASSWORD`, `READONLY_PASSWORD` | `finance`, `analyst_ro` | Change for anything beyond local use. They are applied when the DB volume is first created and when the seed runs |
+| `ALLOW_EXTERNAL_EMBEDDINGS` | `false` | Must be `true` to use `voyage`, because masked document text then leaves your infrastructure |
+| `POSTGRES_PASSWORD`, `READONLY_PASSWORD` | none (required in Docker) | Database passwords. The owner password is applied when the DB volume is first created; the read-only one on every start |
+| `DATABASE_URL`, `READONLY_DATABASE_URL` | localhost, built from the passwords above | Override to use another database |
+| `MIN_GROUP_SIZE` | `5` | Smallest customer group the agent can see |
+| `PII_NER` | `spacy` | Mask names of people in free text with spaCy, or `off` |
+| `PII_NER_MODEL` | `en_core_web_sm` | e.g. `xx_ent_wiki_sm` for multilingual documents |
+| `PII_ALLOWLIST` | none | Comma-separated terms that must never be masked |
+| `CORS_ORIGINS` | `http://localhost:8080` in Docker | Browser origins allowed to call the API |
+| `ENABLE_API_DOCS` | `false` | Serve OpenAPI docs at `/api/docs` |
 | `DOCS_DIR` | `backend/data/docs` | Folder of `.md` / `.txt` documents |
 
 The agent uses adaptive thinking and has server-side refusal fallbacks enabled
@@ -131,7 +175,9 @@ retried on a fallback model in the same call.
 
 - **Financial data.** Load your tables into Postgres and list them in
   `AGENT_TABLES` in `db.py`; `ensure_readonly_role` grants the read-only role
-  access to exactly those. The agent reads the schema, including
+  access to exactly those. **Never list a table with personal data there.**
+  Expose customer data through an aggregated view like
+  `customer_segment_summary` instead. The agent reads the schema, including
   `COMMENT ON` descriptions, into its prompt, so clear column names and
   comments improve its SQL. The overview panel in the UI expects the
   `companies` and `quarterly_financials` tables; adjust `CompanyOverview.jsx`
@@ -146,6 +192,7 @@ retried on a fallback model in the same call.
 
 ## Not production-ready yet
 
-- No authentication on the API.
+- One shared access token instead of per-user sign-in (see PRIVACY.md for the list of steps before real customer data).
+- No HTTPS in the Compose setup; put a TLS-terminating proxy in front.
 - Analyses are not stored; each question is a fresh run.
 - Answers arrive in one response after 20 to 60 s; streaming progress to the UI would be the next step.

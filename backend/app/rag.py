@@ -18,6 +18,7 @@ from pathlib import Path
 
 from . import db
 from .embeddings import get_embedder
+from .privacy import get_redactor
 
 DOCS_DIR = Path(
     os.environ.get("DOCS_DIR", Path(__file__).resolve().parent.parent / "data" / "docs")
@@ -84,7 +85,7 @@ def parse_front_matter(raw: str) -> tuple[dict, str]:
 def split_sections(body: str) -> list[Chunk]:
     """Split Markdown by headings, then split long sections by paragraph."""
     parts = re.split(r"^#+\s+(.*)$", body, flags=re.MULTILINE)
-    pairs = [("Introduction", parts[0])] + list(zip(parts[1::2], parts[2::2]))
+    pairs = [("Introduction", parts[0])] + list(zip(parts[1::2], parts[2::2], strict=True))
     chunks: list[Chunk] = []
     for heading, text in pairs:
         text = text.strip()
@@ -103,6 +104,7 @@ def split_sections(body: str) -> list[Chunk]:
 
 # ---------- search ----------
 
+# Only integer constants are interpolated; user input is always passed as a query parameter.
 SEARCH_SQL = f"""
 WITH q AS (
     SELECT %(embedding)s::vector AS emb,
@@ -133,7 +135,7 @@ JOIN document_chunks c ON c.id = COALESCE(vec.id, kw.id)
 JOIN documents d ON d.id = c.document_id
 ORDER BY score DESC
 LIMIT %(top_k)s
-"""
+"""  # noqa: S608
 
 
 def to_pgvector(values: list[float]) -> str:
@@ -141,6 +143,7 @@ def to_pgvector(values: list[float]) -> str:
 
 
 def search(query: str, top_k: int = 5, company: str | None = None) -> list[dict]:
+    query = get_redactor().redact(query)  # the query may go to an external embeddings API
     emb = get_embedder().embed_query(query)
     with db.owner_conn() as conn:
         rows = conn.execute(

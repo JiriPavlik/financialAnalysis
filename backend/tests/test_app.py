@@ -46,9 +46,8 @@ def test_select_only():
 
 
 def test_readonly_role_cannot_write_even_without_the_keyword_filter():
-    with pytest.raises(psycopg.Error):
-        with db.readonly_conn() as conn:
-            conn.execute("UPDATE companies SET name = 'x'")
+    with pytest.raises(psycopg.Error), db.readonly_conn() as conn:
+        conn.execute("UPDATE companies SET name = 'x'")
 
 
 def test_numeric_values_are_json_numbers():

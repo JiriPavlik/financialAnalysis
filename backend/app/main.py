@@ -38,7 +38,7 @@ _bearer = HTTPBearer(auto_error=False)
 
 def require_token(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> None:
     if creds is None or not hmac.compare_digest(creds.credentials.encode(), ACCESS_TOKEN.encode()):
-        raise HTTPException(401, "Missing or invalid access token.", headers={"WWW-Authenticate": "Bearer"})
+        raise HTTPException(401, "Missing or invalid access token.", headers={"WWW-Authenticate": "Bearer"}) from None
 
 
 # ---------- app ----------
@@ -113,7 +113,7 @@ def companies():
 def financials(ticker: str):
     rows = db.company_financials(ticker[:10])
     if not rows:
-        raise HTTPException(404, "No data for this ticker.")
+        raise HTTPException(404, "No data for this ticker.") from None
     return rows
 
 
@@ -128,18 +128,18 @@ def analyze(req: AnalyzeRequest):
     try:
         result = get_agent().run(req.question)
     except anthropic.AuthenticationError:
-        raise HTTPException(503, "The server's Anthropic credentials are missing or invalid.")
+        raise HTTPException(503, "The server's Anthropic credentials are missing or invalid.") from None
     except anthropic.RateLimitError:
-        raise HTTPException(429, "Rate limited by the Anthropic API. Try again shortly.")
+        raise HTTPException(429, "Rate limited by the Anthropic API. Try again shortly.") from None
     except anthropic.APIStatusError as exc:
-        raise HTTPException(502, f"Anthropic API error {exc.status_code}.")
+        raise HTTPException(502, f"Anthropic API error {exc.status_code}.") from None
     except anthropic.APIConnectionError:
-        raise HTTPException(503, "Could not reach the Anthropic API.")
+        raise HTTPException(503, "Could not reach the Anthropic API.") from None
     except anthropic.AnthropicError:
-        raise HTTPException(500, "Anthropic client error.")
+        raise HTTPException(500, "Anthropic client error.") from None
     except TypeError as exc:
         # The SDK raises TypeError before sending when no credentials are configured.
         if "authentication" in str(exc):
-            raise HTTPException(503, "The server has no Anthropic credentials. Set ANTHROPIC_API_KEY.")
+            raise HTTPException(503, "The server has no Anthropic credentials. Set ANTHROPIC_API_KEY.") from None
         raise
     return asdict(result)

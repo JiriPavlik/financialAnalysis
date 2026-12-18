@@ -71,7 +71,7 @@ def ingest(docs_dir: Path = DOCS_DIR, rebuild: bool = False) -> dict:
                        VALUES (%s, %s, %s, %s, %s::vector)""",
                     [
                         (doc_id, i, c.section, c.text, to_pgvector(v))
-                        for i, (c, v) in enumerate(zip(chunks, vectors))
+                        for i, (c, v) in enumerate(zip(chunks, vectors, strict=True))
                     ],
                 )
             stats["updated" if old else "added"] += 1

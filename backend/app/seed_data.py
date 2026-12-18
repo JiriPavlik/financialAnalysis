@@ -106,7 +106,8 @@ def generate_customers(rng: random.Random, n: int = 400) -> tuple[list[tuple], l
             cid, "NWR", f"{first} {last}",
             _ascii(f"{first}.{last}{cid}@example.com".lower()),
             f"+420 6{rng.randint(0, 99):02d} {rng.randint(100, 999)} {rng.randint(100, 999)}",
-            f"CZ{rng.randint(10, 99)} 0800 0000 {rng.randint(1000, 9999)} {rng.randint(1000, 9999)} {rng.randint(1000, 9999)}",
+            f"CZ{rng.randint(10, 99)} 0800 0000 "
+            f"{rng.randint(1000, 9999)} {rng.randint(1000, 9999)} {rng.randint(1000, 9999)}",
             region, segment, f"202{rng.randint(0, 2)}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}",
         ))
         base = {"Standard": 35, "Silver": 60, "Gold": 110}[segment]
@@ -120,7 +121,7 @@ def generate_customers(rng: random.Random, n: int = 400) -> tuple[list[tuple], l
 
 
 def _count(conn, table: str) -> int:
-    return conn.execute(f"SELECT count(*) AS n FROM {table}").fetchone()["n"]
+    return conn.execute(f"SELECT count(*) AS n FROM {table}").fetchone()["n"]  # noqa: S608  (fixed table names only)
 
 
 def seed(only_if_empty: bool = False) -> None:

@@ -10,14 +10,18 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import db  # noqa: E402
+from app.agent import FinancialAgent  # noqa: E402
 from app.logging_setup import PiiMaskingFilter  # noqa: E402
 from app.main import app  # noqa: E402
-from app.privacy import Redactor, RedactionStats, get_redactor  # noqa: E402
+from app.privacy import RedactionStats, Redactor, get_redactor  # noqa: E402
 
-from .test_app import AUTH, FakeMessages, _msg, NS  # noqa: E402  (reuses the seeded DB fixture)
-from .test_app import database  # noqa: E402,F401
-from app.agent import FinancialAgent  # noqa: E402
-
+from .test_app import (  # noqa: E402
+    AUTH,
+    NS,
+    FakeMessages,
+    _msg,
+    database,  # noqa: F401  (reuses the seeded DB fixture)
+)
 
 # ---------- masking ----------
 
@@ -48,7 +52,7 @@ def test_known_customer_names_are_masked():
 @pytest.mark.parametrize("table", ["customers", "customer_orders", "documents", "document_chunks"])
 def test_agent_role_cannot_read_raw_tables(table):
     with pytest.raises(ValueError, match="permission denied"):
-        db.run_select(f"SELECT * FROM {table} LIMIT 1")
+        db.run_select(f"SELECT * FROM {table} LIMIT 1")  # noqa: S608  (table names come from the test parameters)
 
 
 def test_customer_view_has_no_identifiers_and_suppresses_small_groups():

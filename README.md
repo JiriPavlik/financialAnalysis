@@ -155,6 +155,32 @@ renders the app with a stubbed API (sign-in, main screen, 401 handling) and chec
 `en.json` and the code use exactly the same message ids. GitHub Actions
 (`.github/workflows/ci.yml`) runs all of this on every pull request.
 
+### Commits and changelog
+
+Commit messages start with a [Conventional Commits](https://www.conventionalcommits.org) prefix,
+optionally with a scope: `feat: export charts`, `fix(backend): handle empty results`. The
+`.githooks/commit-msg` hook rejects other messages.
+
+| Prefix | In the changelog |
+|---|---|
+| `feat`, `fix`, `perf`, `refactor`, `docs`, `revert` | yes, each in its own section |
+| `chore`, `ci`, `build`, `test`, `style` | no |
+| any type with `!`, e.g. `feat!:` | yes, marked as breaking |
+
+[CHANGELOG.md](CHANGELOG.md) is generated from those messages by git-cliff (settings in
+`cliff.toml`), so don't edit it by hand. Update it from the repository root after committing:
+
+```bash
+npx git-cliff@2.14.2 -o CHANGELOG.md
+```
+
+For a release, put the unreleased changes under a version, commit, and tag that commit:
+
+```bash
+npx git-cliff@2.14.2 --tag v0.1.0 -o CHANGELOG.md
+git add CHANGELOG.md && git commit -m "chore: release v0.1.0" && git tag v0.1.0
+```
+
 ### Translations
 
 All UI text lives in `frontend/src/i18n/en.json`, keyed by id and written in ICU message

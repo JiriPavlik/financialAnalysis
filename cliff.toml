@@ -1,0 +1,53 @@
+# Generates CHANGELOG.md from commit messages (https://git-cliff.org). See "Commits and changelog" in README.md.
+
+[changelog]
+header = """
+# Changelog
+
+Generated from commit messages with git-cliff. Do not edit by hand: see "Commits and changelog" in README.md.
+
+"""
+body = """
+{% if version %}\
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## [Unreleased]
+{% endif %}\
+{# Merge commits repeat what their branch already lists. #}\
+{% for group, commits in commits | filter(attribute="merge_commit", value=false) | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+
+{% for commit in commits %}\
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
+{% if commit.breaking %}**Breaking:** {% endif %}\
+{{ commit.message | split(pat="\n") | first | trim | upper_first }} \
+([{{ commit.id | truncate(length=7, end="") }}](https://github.com/JiriPavlik/financialAnalysis/commit/{{ commit.id }}))
+{% endfor %}\
+{% endfor %}
+
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+protect_breaking_commits = true
+tag_pattern = "v[0-9].*"
+sort_commits = "newest"
+commit_parsers = [
+  # Commits from before the prefix convention
+  { sha = "d2830ff495dc1f4ebd35145ca7241b892f256b64", group = "<!-- 0 -->Features" },
+  { sha = "60395577f8c538f828573447a1ded9675941af44", group = "<!-- 0 -->Features" },
+  { sha = "43f1c6cb89e36b98b2d87c6d7b5eb7de6d03f278", group = "<!-- 0 -->Features" },
+  # The comments only set the order of the sections
+  { message = "^feat", group = "<!-- 0 -->Features" },
+  { message = "^fix", group = "<!-- 1 -->Fixes" },
+  { message = "^perf", group = "<!-- 2 -->Performance" },
+  { message = "^refactor", group = "<!-- 3 -->Refactoring" },
+  { message = "^docs", group = "<!-- 4 -->Documentation" },
+  { message = "(?i)^revert", group = "<!-- 5 -->Reverts" },
+  # Breaking changes are listed whatever their type
+  { field = "breaking", pattern = "true", group = "<!-- 6 -->Other" },
+  # chore, ci, build, test, style and anything without a prefix
+  { message = ".*", skip = true },
+]

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Checks that the commit message starts with a Conventional Commits prefix, because
+# CHANGELOG.md is generated from them. Enabled together with the pre-commit hook.
+subject="$(grep -v '^#' "$1" | grep -m1 '[^[:space:]]')"
+
+types='feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert'
+prefix="^($types)(\([^()]+\))?!?: [^[:space:]]"
+# Messages git writes itself
+generated='^(Merge |Revert "|fixup! |squash! |amend! )'
+
+if [[ -z "$subject" || "$subject" =~ $prefix || "$subject" =~ $generated ]]; then
+  exit 0
+fi
+
+printf '\033[31mCommit blocked: the message needs a prefix.\033[0m\n' >&2
+cat >&2 <<MSG
+  Yours:    $subject
+  Expected: <type>: <description>, or <type>(<scope>): <description>
+  Types:    ${types//|/, }
+  Example:  fix(frontend): keep the chart legend visible on phones
+MSG
+exit 1
